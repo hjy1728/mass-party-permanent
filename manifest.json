@@ -1,0 +1,14 @@
+{
+  "type": "plugin",
+  "stage": "stable",
+  "domain": "party_permanent",
+  "name": "Party Permanent QR",
+  "description": "为派对插件签发永久点歌链接与二维码，并提供 NFC 贴纸备注管理",
+  "codeowners": ["@hjy1728"],
+  "provides": ["fun"],
+  "requirements": [],
+  "documentation": "",
+  "multi_instance": false,
+  "builtin": false,
+  "icon": "qrcode"
+}

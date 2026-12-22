@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+# 运行时产物（可能含个人地址/永久码）
+status.json
+stickers.json
+owner_link.txt
+guest_link.txt
+permanent_link.txt
+owner_qr.png
+guest_qr.png
+permanent_qr.png
