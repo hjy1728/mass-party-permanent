@@ -112,10 +112,14 @@
   /* ---- players / group sheets (MA native style) ---- */
   .sheet{position:fixed;z-index:80;display:none;right:12px;bottom:70px;width:min(350px,calc(100vw - 24px));max-height:62vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);padding:12px 14px 16px;-webkit-overflow-scrolling:touch}
   .sheet.show{display:block}
-  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px}
+  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px;cursor:pointer}
   .sheet-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
   .sheet-title{font-size:16px;font-weight:700;color:var(--txt)}
   .sheet-sub{font-size:11px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-close{background:var(--card2);border:0;color:var(--sub);border-radius:8px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;line-height:1;flex:none}
+  .sheet-close:active{transform:scale(.92)}
+  .grow{cursor:pointer;border-radius:8px}
+  .grow:active{opacity:.7}
   .sheet-sec{font-size:12px;font-weight:700;color:var(--sub);margin:12px 2px 7px}
   .sheet-sec:first-of-type{margin-top:0}
   .pcard{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
@@ -229,13 +233,13 @@
   <div id="nav-players" onclick="togglePlayersPanel()"><span class="ic" id="navPlayersIc"></span>播放器</div>
 </nav>
 <div class="sheet" id="groupPanel">
-  <div class="sheet-handle"></div>
-  <div class="sheet-head"><div><div class="sheet-title">成员</div><div class="sheet-sub" id="groupSub">当前播放器</div></div></div>
+  <div class="sheet-handle" onclick="closeSheets(null)"></div>
+  <div class="sheet-head"><div><div class="sheet-title">成员</div><div class="sheet-sub" id="groupSub">当前播放器</div></div><button class="sheet-close" onclick="closeSheets(null)" title="关闭">×</button></div>
   <div id="groupBody"><div class="loading">加载中…</div></div>
 </div>
 <div class="sheet" id="playersPanel">
-  <div class="sheet-handle"></div>
-  <div class="sheet-head"><div><div class="sheet-title">播放器</div><div class="sheet-sub" id="playersSub">选择输出设备</div></div></div>
+  <div class="sheet-handle" onclick="closeSheets(null)"></div>
+  <div class="sheet-head"><div><div class="sheet-title">播放器</div><div class="sheet-sub" id="playersSub">选择输出设备</div></div><button class="sheet-close" onclick="closeSheets(null)" title="关闭">×</button></div>
   <div id="playersBody"><div class="loading">加载中…</div></div>
 </div>
 <div class="lyrics-overlay" id="lyricsOverlay">
@@ -803,10 +807,10 @@ async function refreshGroupBadge(){
   }catch(e){}
 }
 function groupRowHtml(p,checked){
-  return `<div class="pcard-top" style="padding:8px 4px">
+  return `<div class="pcard-top grow" style="padding:8px 4px" onclick="toggleGroupMember('${esc(p.player_id)}',${checked?"true":"false"})">
     <div class="pcard-ico">${ICONS.speaker}</div>
     <div class="pcard-info"><div class="pcard-name">${esc(p.name)}</div><div class="pcard-sub">${checked?"群组成员":(p.state==="playing"?"正在播放":p.available?"可用":"离线")}</div></div>
-    <div class="gcheck ${checked?"on":""}" onclick="toggleGroupMember('${esc(p.player_id)}',${checked?"true":"false"})">${checked?ICONS.check:""}</div>
+    <div class="gcheck ${checked?"on":""}">${checked?ICONS.check:""}</div>
   </div>`;
 }
 async function refreshGroupPanel(){
@@ -890,7 +894,7 @@ async function transferTo(targetPid){
     // 源队列取当前实际在播放/有曲目的活动队列，避免缓存指向空队列导致 transfer 失败
     let src=await activeQueueId();
     if(!src) src=await currentQueueId();
-    if(!src||src===targetPid)return;
+    if(!src||src===targetPid){closeSheets(null);return;}
     await send("player_queues/transfer",{source_queue_id:src,target_queue_id:targetPid,auto_play:true});
     queueIdCache=targetPid;
     try{localStorage.setItem(QUEUE_KEY,targetPid);}catch(e){}
@@ -901,7 +905,7 @@ async function transferTo(targetPid){
     refreshVolume();
     if(state.view==="queue")refreshQueue();
     if(lyricsOpen)refreshLyricsState();
-    await refreshPlayersPanel();
+    closeSheets(null);
     refreshGroupBadge();
   }catch(e){toast("切换失败："+e.message);}
 }
