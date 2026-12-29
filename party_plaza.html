@@ -84,7 +84,7 @@
   .qsec{font-size:13px;font-weight:700;color:var(--sub);margin:16px 2px 8px;display:flex;align-items:center;gap:6px}
   .qsec:first-child{margin-top:4px}
   .qsec.cur{color:var(--accent)}
-  .qrow.played{opacity:.48}
+  .qrow.played .thumb,.qrow.played .info{opacity:.5}
   .qrow.playing{background:var(--card2);border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent)}
   .qbadge{font-size:11px;font-weight:700;border-radius:999px;padding:4px 9px;white-space:nowrap;flex:none}
   .qbadge.playing{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff}
@@ -92,6 +92,8 @@
   .qbadge.request{color:#fff}
   .qboost{background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:5px 10px;font-size:11px;font-weight:700;flex:none;cursor:pointer;white-space:nowrap}
   .qboost:active{transform:scale(.95)}
+  .qreq{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:5px 11px;font-size:11px;font-weight:700;flex:none;cursor:pointer;white-space:nowrap}
+  .qreq:active{transform:scale(.95)}
   .quick{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
   .chip{background:var(--chip-bg);border:1px solid var(--line);border-radius:999px;padding:9px 14px;font-size:13px;font-weight:600;cursor:pointer}
   .chip:active{transform:scale(.97)}
@@ -407,6 +409,8 @@ document.getElementById("app").addEventListener("click",e=>{
   if(add){const it=REG[+add.dataset.add];if(it)addSong(it.uri,it.name);return;}
   const boost=e.target.closest("[data-boost]");
   if(boost){boostQueueItem(boost.dataset.boost);return;}
+  const replay=e.target.closest("[data-replay]");
+  if(replay){addSong(replay.dataset.replay,replay.dataset.title);return;}
   const el=e.target.closest("[data-k]");
   if(el){const it=REG[+el.dataset.k];if(it)enterItem(it);}
 });
@@ -500,7 +504,9 @@ function queueRowHtml(it,i,status,canBoost){
   const isGuest=!!attrs.party_guest;
   let right="";
   if(status==="played"){
-    right='<span class="qbadge" style="color:var(--sub)">已播放</span>';
+    const uri=media.uri||it.uri||"";
+    const reqBtn=uri?`<button class="qreq" data-replay="${esc(uri)}" data-title="${esc(media.name||it.name||"")}">要求</button>`:"";
+    right=reqBtn+'<span class="qbadge" style="color:var(--sub)">已播放</span>';
   }else if(status==="playing"){
     right='<span class="qbadge playing">▶ 播放中</span>';
   }else if(boosted){
