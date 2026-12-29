@@ -104,9 +104,44 @@
   .loading{text-align:center;color:var(--sub);padding:30px}
   .empty{text-align:center;color:var(--sub);padding:36px;font-size:14px}
   .nav{position:fixed;bottom:0;left:0;right:0;height:60px;background:var(--nav-bg);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;z-index:10}
-  .nav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--sub);cursor:pointer}
+  .nav div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--sub);cursor:pointer;position:relative}
   .nav div.on{color:var(--accent)}
-  .nav .ic{font-size:20px;line-height:1}
+  .nav .ic{font-size:20px;line-height:1;position:relative;display:inline-flex;align-items:center;justify-content:center}
+  .nav .ic svg{width:20px;height:20px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+  .nav .badge{position:absolute;top:-5px;right:-10px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:var(--accent);color:#fff;font-size:9px;font-weight:700;line-height:15px;text-align:center}
+  /* ---- players / group sheets (MA native style) ---- */
+  .sheet{position:fixed;z-index:80;display:none;right:12px;bottom:70px;width:min(350px,calc(100vw - 24px));max-height:62vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);padding:12px 14px 16px;-webkit-overflow-scrolling:touch}
+  .sheet.show{display:block}
+  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px}
+  .sheet-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+  .sheet-title{font-size:16px;font-weight:700;color:var(--txt)}
+  .sheet-sub{font-size:11px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-sec{font-size:12px;font-weight:700;color:var(--sub);margin:12px 2px 7px}
+  .sheet-sec:first-of-type{margin-top:0}
+  .pcard{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .pcard.active{background:color-mix(in srgb,var(--accent) 12%,var(--card2));border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+  .pcard-top{display:flex;align-items:center;gap:10px}
+  .pcard-ico{width:34px;height:34px;border-radius:9px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--sub);flex:none}
+  .pcard-ico svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .pcard-info{flex:1;min-width:0}
+  .pcard-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pcard-sub{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pcard-tag{font-size:10px;font-weight:700;color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:999px;padding:2px 7px;flex:none}
+  .pcard-play{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:8px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+  .pcard-play svg{width:14px;height:14px;fill:currentColor;stroke:none}
+  .pcard-media{display:flex;align-items:center;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line)}
+  .pcard-media img{width:34px;height:34px;border-radius:6px;object-fit:cover;flex:none}
+  .pcard-media .mtext{flex:1;min-width:0}
+  .pcard-media .mt{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pcard-media .ma{font-size:10px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pcard-media .mbtn{background:none;border:0;color:var(--sub);cursor:pointer;padding:4px;display:flex;flex:none}
+  .pcard-media .mbtn svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .pcard-vol{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .pcard-vol input{flex:1;min-width:0;height:4px;accent-color:var(--accent);cursor:pointer}
+  .pcard-vol span{font-size:11px;color:var(--sub);min-width:28px;text-align:right}
+  .gcheck{width:20px;height:20px;border-radius:5px;border:1.5px solid var(--sub);display:flex;align-items:center;justify-content:center;flex:none;color:transparent;cursor:pointer}
+  .gcheck.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .gcheck svg{width:13px;height:13px;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
   .qline{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--sub);margin-top:6px}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);flex:none}
   .dot.off{background:var(--err)}
@@ -188,7 +223,19 @@
   <div id="nav-home" class="on" onclick="goHome()"><span class="ic">🏠</span>广场</div>
   <div id="nav-browse" onclick="openLeaderboards()"><span class="ic">📊</span>榜单</div>
   <div id="nav-queue" onclick="showQueue()"><span class="ic">📜</span>队列</div>
+  <div id="nav-group" onclick="toggleGroupPanel()"><span class="ic" id="navGroupIc"></span>播放器群组</div>
+  <div id="nav-players" onclick="togglePlayersPanel()"><span class="ic" id="navPlayersIc"></span>播放器</div>
 </nav>
+<div class="sheet" id="groupPanel">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head"><div><div class="sheet-title">成员</div><div class="sheet-sub" id="groupSub">当前播放器</div></div></div>
+  <div id="groupBody"><div class="loading">加载中…</div></div>
+</div>
+<div class="sheet" id="playersPanel">
+  <div class="sheet-handle"></div>
+  <div class="sheet-head"><div><div class="sheet-title">播放器</div><div class="sheet-sub" id="playersSub">选择输出设备</div></div></div>
+  <div id="playersBody"><div class="loading">加载中…</div></div>
+</div>
 <div class="lyrics-overlay" id="lyricsOverlay">
   <div class="lyrics-bg" id="lyricsBg"></div>
   <div class="lyrics-veil"></div>
@@ -242,7 +289,7 @@ function onmsg(raw){
       if(lyricsOpen) refreshLyricsState();
       if(state.view==="queue") refreshQueue();
     }
-    if(m.event==="player_updated"&&m.data&&typeof m.data==="object") updateVolumeFromPlayer(m.data);
+    if(m.event==="player_updated"&&m.data&&typeof m.data==="object"){updateVolumeFromPlayer(m.data);scheduleSheetsRefresh();}
     return;
   }
   if(m.message_id&&pending[m.message_id]){const p=pending[m.message_id];delete pending[m.message_id];if(m.error_code)p.rej(new Error(m.details||("错误 "+m.error_code)));else p.res(m.result);}
@@ -524,12 +571,20 @@ const ICONS={
   volume2:svg('<path d="M11 5 6 9H2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4l5 4a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'),
   volume1:svg('<path d="M11 5 6 9H2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4l5 4a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>'),
   volumeX:svg('<path d="M11 5 6 9H2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4l5 4a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>'),
+  group:svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+  speaker:svg('<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/>'),
+  check:svg('<path d="m20 6-11 11-5-5"/>'),
+  playSm:svg('<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" fill="currentColor" stroke="none"/>'),
+  pauseSm:svg('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>'),
+  nextSm:svg('<path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/>'),
 };
 function setIcon(id,name){const el=document.getElementById(id);if(el)el.innerHTML=ICONS[name];}
 setIcon("prevBtn","prev");
 setIcon("nextBtn","next");
 setIcon("clearBtn","clear");
 setIcon("lyricsBtn","lyrics");
+setIcon("navGroupIc","group");
+setIcon("navPlayersIc","speaker");
 
 /* ---------------- theme switch ---------------- */
 function applyTheme(t){
@@ -662,9 +717,172 @@ function positionVolumePanel(){
 }
 function toggleVolume(){
   volumeOpen=!volumeOpen;
+  if(volumeOpen) closeSheets("volume");
   document.getElementById("volumePanel").classList.toggle("show",volumeOpen);
   document.getElementById("volumeBtn").classList.toggle("on",volumeOpen);
   if(volumeOpen){positionVolumePanel();refreshVolume();}
+}
+
+/* ---------------- players & group panels (MA native style) ---------------- */
+let playersOpen=false, groupOpen=false;
+let allPlayers=[];
+let panelVolTimer=null, sheetsRefreshTimer=null;
+function closeSheets(except){
+  if(except!=="volume"&&volumeOpen) toggleVolume();
+  if(except!=="players"&&playersOpen){playersOpen=false;document.getElementById("playersPanel").classList.remove("show");document.getElementById("nav-players").classList.remove("on");}
+  if(except!=="group"&&groupOpen){groupOpen=false;document.getElementById("groupPanel").classList.remove("show");document.getElementById("nav-group").classList.remove("on");}
+}
+function togglePlayersPanel(){
+  const open=!playersOpen;
+  closeSheets(open?"players":null);
+  playersOpen=open;
+  document.getElementById("playersPanel").classList.toggle("show",open);
+  document.getElementById("nav-players").classList.toggle("on",open);
+  if(open) refreshPlayersPanel();
+}
+function toggleGroupPanel(){
+  const open=!groupOpen;
+  closeSheets(open?"group":null);
+  groupOpen=open;
+  document.getElementById("groupPanel").classList.toggle("show",open);
+  document.getElementById("nav-group").classList.toggle("on",open);
+  if(open) refreshGroupPanel();
+}
+async function fetchPlayers(){
+  try{const list=await send("players/all",{});if(Array.isArray(list))allPlayers=list;}catch(e){}
+  return allPlayers;
+}
+function playerById(pid){return allPlayers.find(p=>p.player_id===pid);}
+function mediaTitle(p){return p?.current_media?.title||"";}
+function mediaSub(p){const m=p?.current_media;return m?[m.artist,m.album].filter(Boolean).join(" · "):"";}
+function mediaCover(p){
+  const u=p?.current_media?.image_url||"";
+  const m=u.match(/\/imageproxy\/([^?]+)/);
+  return m?"/imageproxy/"+encodeURIComponent(m[1])+"?size=256":(u.startsWith("/")?u:"");
+}
+function groupMembersOf(target){return [...new Set([target.player_id,...(target.group_members||[])])];}
+function setGroupBadge(n){
+  const el=document.getElementById("navGroupIc");
+  const b=el.querySelector(".badge");
+  const txt=String(Math.max(1,n));
+  if(b) b.textContent=txt;
+  else el.insertAdjacentHTML("beforeend",`<span class="badge">${txt}</span>`);
+}
+async function refreshGroupBadge(){
+  try{
+    const pid=await currentQueueId();
+    await fetchPlayers();
+    const t=playerById(pid);
+    if(t) setGroupBadge(groupMembersOf(t).length);
+  }catch(e){}
+}
+function groupRowHtml(p,checked){
+  return `<div class="pcard-top" style="padding:8px 4px">
+    <div class="pcard-ico">${ICONS.speaker}</div>
+    <div class="pcard-info"><div class="pcard-name">${esc(p.name)}</div><div class="pcard-sub">${checked?"群组成员":(p.state==="playing"?"正在播放":p.available?"可用":"离线")}</div></div>
+    <div class="gcheck ${checked?"on":""}" onclick="toggleGroupMember('${esc(p.player_id)}',${checked?"true":"false"})">${checked?ICONS.check:""}</div>
+  </div>`;
+}
+async function refreshGroupPanel(){
+  const body=document.getElementById("groupBody");
+  try{
+    const pid=await currentQueueId();
+    await fetchPlayers();
+    const target=playerById(pid);
+    if(!target){body.innerHTML='<div class="empty">暂无播放器</div>';return;}
+    document.getElementById("groupSub").textContent=target.name;
+    const members=groupMembersOf(target);
+    setGroupBadge(members.length);
+    const canGroup=(target.supported_features||[]).includes("set_members");
+    const others=allPlayers.filter(p=>p.player_id!==pid&&p.available&&p.type==="player"&&!members.includes(p.player_id));
+    const memberHtml=members.map(id=>{const p=playerById(id);return p?groupRowHtml(p,true):"";}).join("");
+    const othersHtml=others.length?others.map(p=>groupRowHtml(p,false)).join(""):'<div class="empty" style="padding:14px">暂无其他播放器</div>';
+    body.innerHTML=`<div class="sheet-sec">Players in group</div>${memberHtml}<div class="sheet-sec">播放器</div>${othersHtml}`
+      +(canGroup?"":'<div class="msg err" style="margin-top:8px">当前播放器不支持群组成员管理</div>');
+  }catch(e){body.innerHTML='<div class="msg err">加载失败：'+esc(e.message)+'</div>';}
+}
+async function toggleGroupMember(pid,inGroup){
+  try{
+    const target=await currentQueueId();
+    if(!(playerById(target)?.supported_features||[]).includes("set_members")){toast("当前播放器不支持群组");return;}
+    await send("players/cmd/set_members",inGroup
+      ?{target_player:target,player_ids_to_remove:[pid]}
+      :{target_player:target,player_ids_to_add:[pid]});
+    toast(inGroup?"已移出群组":"已加入群组");
+    await refreshGroupPanel();
+  }catch(e){toast("群组操作失败："+e.message);}
+}
+function panelSetVolume(v){
+  const card=document.querySelector("#playersBody .pcard.active");
+  const span=card&&card.querySelector(".pcard-vol span");
+  if(span)span.textContent=v+"%";
+  clearTimeout(panelVolTimer);
+  panelVolTimer=setTimeout(async()=>{
+    try{
+      const pid=await currentQueueId();
+      await send("players/cmd/volume_set",{player_id:pid,volume_level:Math.round(v)});
+    }catch(e){toast("音量设置失败："+e.message);}
+  },80);
+}
+async function refreshPlayersPanel(){
+  const body=document.getElementById("playersBody");
+  try{
+    const pid=await currentQueueId();
+    await fetchPlayers();
+    const cur=playerById(pid);
+    document.getElementById("playersSub").textContent=cur?cur.name:"选择输出设备";
+    const list=allPlayers.filter(p=>p.available&&p.type==="player");
+    body.innerHTML=list.map(p=>{
+      const active=p.player_id===pid;
+      const vol=p.volume_level??p.group_volume;
+      const pct=vol!=null?Math.round(vol):0;
+      const playing=p.state==="playing";
+      const cover=mediaCover(p);
+      const hasMedia=!!mediaTitle(p);
+      const media=`<div class="pcard-media">
+        ${cover?`<img src="${esc(cover)}" loading="lazy">`:`<div class="pcard-ico">🎵</div>`}
+        <div class="mtext"><div class="mt">${esc(hasMedia?mediaTitle(p):(p.state==="playing"?"正在播放":"空闲"))}</div><div class="ma">${esc(mediaSub(p))}</div></div>
+        ${active&&hasMedia?`<button class="mbtn" onclick="playerToggle()" title="播放/暂停">${playing?ICONS.pauseSm:ICONS.playSm}</button><button class="mbtn" onclick="playerNext()" title="下一首">${ICONS.nextSm}</button>`:""}
+      </div>`;
+      const volRow=active&&(p.supported_features||[]).includes("volume_set")
+        ?`<div class="pcard-vol"><input type="range" min="0" max="100" value="${pct}" oninput="panelSetVolume(this.value)"><span>${pct}%</span></div>`:"";
+      const right=active
+        ?`<span class="pcard-tag">此设备</span>`
+        :`<button class="pcard-play" onclick="transferTo('${esc(p.player_id)}')" title="切换到此设备">${ICONS.playSm}</button>`;
+      return `<div class="pcard ${active?"active":""}">
+        <div class="pcard-top">
+          <div class="pcard-ico">${ICONS.speaker}</div>
+          <div class="pcard-info"><div class="pcard-name">${esc(p.name)}</div><div class="pcard-sub">${playing?"正在播放":(p.state==="paused"?"已暂停":"空闲")}</div></div>
+          ${right}
+        </div>${media}${volRow}
+      </div>`;
+    }).join("")||'<div class="empty">暂无可用播放器</div>';
+  }catch(e){body.innerHTML='<div class="msg err">加载失败：'+esc(e.message)+'</div>';}
+}
+async function transferTo(targetPid){
+  try{
+    const src=await currentQueueId();
+    if(src===targetPid)return;
+    await send("player_queues/transfer",{source_queue_id:src,target_queue_id:targetPid,auto_play:true});
+    queueIdCache=targetPid;
+    volPlayerId=targetPid;
+    lyricsSongKey="";
+    toast("已切换到 "+(playerById(targetPid)?.name||"目标设备"));
+    refreshPlayerBar();
+    refreshVolume();
+    if(state.view==="queue")refreshQueue();
+    if(lyricsOpen)refreshLyricsState();
+    await refreshPlayersPanel();
+    refreshGroupBadge();
+  }catch(e){toast("切换失败："+e.message);}
+}
+function scheduleSheetsRefresh(){
+  if(!playersOpen&&!groupOpen)return;
+  clearTimeout(sheetsRefreshTimer);
+  sheetsRefreshTimer=setTimeout(()=>{
+    if(playersOpen)refreshPlayersPanel();
+    if(groupOpen)refreshGroupPanel();
+  },300);
 }
 function applyVolume(level){
   volLevel=Math.max(0,Math.min(100,Math.round(level)));
@@ -688,8 +906,9 @@ async function toggleMute(){
 }
 document.getElementById("volRange").addEventListener("input",e=>applyVolume(+e.target.value));
 document.addEventListener("click",e=>{
-  if(!volumeOpen)return;
-  if(!e.target.closest("#volumePanel")&&!e.target.closest("#volumeBtn"))toggleVolume();
+  if(volumeOpen&&!e.target.closest("#volumePanel")&&!e.target.closest("#volumeBtn"))toggleVolume();
+  if(playersOpen&&!e.target.closest("#playersPanel")&&!e.target.closest("#nav-players"))togglePlayersPanel();
+  if(groupOpen&&!e.target.closest("#groupPanel")&&!e.target.closest("#nav-group"))toggleGroupPanel();
 });
 window.addEventListener("resize",()=>{if(volumeOpen)positionVolumePanel();});
 setVolumeIcon();
@@ -852,6 +1071,7 @@ async function connect(){
     goHome();
     refreshPlayerBar();
     refreshVolume();
+    refreshGroupBadge();
   }catch(e){
     document.getElementById("app").innerHTML='<div class="msg err">连接失败：'+esc(e.message)+'<br>请确认网络正常后刷新页面。</div>';
   }
