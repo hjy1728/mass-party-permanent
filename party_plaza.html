@@ -603,8 +603,22 @@ applyTheme(document.documentElement.dataset.theme==="light"?"light":"dark");
 /* ---------------- playback controls ---------------- */
 const QUEUE_KEY="party_plaza_queue";
 let queueIdCache="";
+async function activeQueueId(){
+  try{
+    const qs=await send("player_queues/all",{});
+    if(Array.isArray(qs)){
+      const playing=qs.find(q=>q.state==="playing"&&q.items>0);
+      if(playing) return playing.queue_id;
+      const withItems=qs.find(q=>q.items>0);
+      if(withItems) return withItems.queue_id;
+    }
+  }catch(e){}
+  return "";
+}
 async function currentQueueId(){
   if(queueIdCache) return queueIdCache;
+  const active=await activeQueueId();
+  if(active){queueIdCache=active;return queueIdCache;}
   let saved="";try{saved=localStorage.getItem(QUEUE_KEY)||"";}catch(e){}
   if(saved){
     try{
@@ -871,8 +885,10 @@ async function refreshPlayersPanel(){
 }
 async function transferTo(targetPid){
   try{
-    const src=await currentQueueId();
-    if(src===targetPid)return;
+    // 源队列取当前实际在播放/有曲目的活动队列，避免缓存指向空队列导致 transfer 失败
+    let src=await activeQueueId();
+    if(!src) src=await currentQueueId();
+    if(!src||src===targetPid)return;
     await send("player_queues/transfer",{source_queue_id:src,target_queue_id:targetPid,auto_play:true});
     queueIdCache=targetPid;
     try{localStorage.setItem(QUEUE_KEY,targetPid);}catch(e){}
