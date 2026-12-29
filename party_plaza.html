@@ -64,15 +64,14 @@
   .title{font-size:17px;font-weight:700;margin:2px 0 12px;display:flex;align-items:center;gap:8px}
   .back{background:var(--card2);border:0;color:var(--txt);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;transition:transform .12s}
+  .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;transition:transform .12s}
   .card:active{transform:scale(.98)}
-  .cover-wrap{position:relative}
   .cover{width:100%;aspect-ratio:1;background:var(--cover-bg);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:32px;overflow:hidden}
   .cover img{width:100%;height:100%;object-fit:cover}
   .more-btn{background:none;border:0;color:var(--sub);width:28px;height:34px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
   .more-btn svg{width:18px;height:18px;stroke:none;fill:currentColor}
   .more-btn:active{opacity:.6}
-  .cover-wrap .more-btn{position:absolute;right:4px;bottom:4px;z-index:2;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  .card > .more-btn{position:absolute;right:4px;bottom:4px;z-index:2;color:var(--sub)}
   .row .more-btn{color:var(--sub)}
   .title .more-btn{margin-left:auto;width:34px}
   /* MA native anchored popup menu */
@@ -449,6 +448,7 @@ async function playAllFromCtx(){
 }
 
 function setNav(which){
+  closeMoreMenu();
   ["home","browse","queue"].forEach(x=>document.getElementById("nav-"+x).classList.toggle("on",x===which));
 }
 
@@ -499,8 +499,9 @@ function bindRows(){/* handled by delegated listener */}
 function cardHtml(it){
   const k=reg(it);
   return `<div class="card" data-k="${k}">
-    <div class="cover-wrap">${coverHtml(it,"cover")}${moreBtnHtml(k)}</div>
+    ${coverHtml(it,"cover")}
     <div class="meta"><div class="name">${esc(it.name)}</div><div class="sub">${esc(subText(it))}</div></div>
+    ${moreBtnHtml(k)}
   </div>`;
 }
 
@@ -888,11 +889,17 @@ let playersOpen=false, groupOpen=false, moreOpen=false;
 let allPlayers=[];
 let panelVolTimer=null, sheetsRefreshTimer=null;
 let MORE_CTX={uris:[],name:""};
+function closeMoreMenu(){
+  if(!moreOpen) return;
+  moreOpen=false;
+  const p=document.getElementById("morePanel");
+  p.classList.remove("show");
+}
 function closeSheets(except){
   if(except!=="volume"&&volumeOpen) toggleVolume();
   if(except!=="players"&&playersOpen){playersOpen=false;const p=document.getElementById("playersPanel");p.classList.remove("show");p.style.transform="";document.getElementById("nav-players").classList.remove("on");}
   if(except!=="group"&&groupOpen){groupOpen=false;const p=document.getElementById("groupPanel");p.classList.remove("show");p.style.transform="";document.getElementById("nav-group").classList.remove("on");}
-  if(except!=="more"&&moreOpen){moreOpen=false;const p=document.getElementById("morePanel");p.classList.remove("show");}
+  if(except!=="more") closeMoreMenu();
 }
 // 下拉横杆关闭手势（参考 MA 原生弹出面板）
 function bindSheetDrag(panelId){
@@ -1101,8 +1108,11 @@ document.addEventListener("click",e=>{
   if(volumeOpen&&!e.target.closest("#volumePanel")&&!e.target.closest("#volumeBtn"))toggleVolume();
   if(playersOpen&&!e.target.closest("#playersPanel")&&!e.target.closest("#nav-players"))togglePlayersPanel();
   if(groupOpen&&!e.target.closest("#groupPanel")&&!e.target.closest("#nav-group"))toggleGroupPanel();
-  if(moreOpen&&!e.target.closest("#morePanel")&&!e.target.closest("[data-more]"))closeSheets("more");
+  if(moreOpen&&!e.target.closest("#morePanel")&&!e.target.closest("[data-more]"))closeMoreMenu();
 });
+window.addEventListener("scroll",closeMoreMenu,true);
+window.addEventListener("touchmove",e=>{if(moreOpen&&!e.target.closest("#morePanel"))closeMoreMenu();},{passive:true});
+window.addEventListener("wheel",()=>{if(moreOpen)closeMoreMenu();},{passive:true});
 window.addEventListener("resize",()=>{if(volumeOpen)positionVolumePanel();});
 setVolumeIcon();
 
