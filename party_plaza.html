@@ -69,13 +69,20 @@
   .cover-wrap{position:relative}
   .cover{width:100%;aspect-ratio:1;background:var(--cover-bg);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:32px;overflow:hidden}
   .cover img{width:100%;height:100%;object-fit:cover}
-  .more-btn{background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:999px;width:30px;height:30px;font-size:16px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;backdrop-filter:blur(4px)}
-  .more-btn:active{transform:scale(.9)}
-  .cover-wrap .more-btn{position:absolute;right:8px;bottom:8px;z-index:2}
-  .row .more-btn{background:var(--card2);color:var(--sub);border:1px solid var(--line)}
-  .title .more-btn{margin-left:auto;background:var(--card2);color:var(--txt);border:1px solid var(--line);font-size:12px;font-weight:700;width:auto;height:30px;padding:0 11px;gap:4px}
-  .msheet-btn{width:100%;display:flex;align-items:center;gap:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;border:0;border-radius:10px;padding:12px 14px;font-size:14px;font-weight:700;cursor:pointer;text-align:left}
-  .msheet-btn:active{transform:scale(.98)}
+  .more-btn{background:none;border:0;color:var(--sub);width:28px;height:34px;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+  .more-btn svg{width:18px;height:18px;stroke:none;fill:currentColor}
+  .more-btn:active{opacity:.6}
+  .cover-wrap .more-btn{position:absolute;right:4px;bottom:4px;z-index:2;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  .row .more-btn{color:var(--sub)}
+  .title .more-btn{margin-left:auto;width:34px}
+  /* MA native anchored popup menu */
+  .more-menu{position:fixed;z-index:90;display:none;min-width:200px;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px rgba(0,0,0,.32);padding:6px}
+  .more-menu.show{display:block}
+  .more-menu-title{font-size:12px;font-weight:700;color:var(--sub);padding:6px 10px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .more-menu-btn{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--txt);border-radius:8px;padding:10px;font-size:14px;font-weight:600;cursor:pointer;text-align:left}
+  .more-menu-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+  .more-menu-btn:hover,.more-menu-btn:active{background:var(--card2)}
+  .more-menu-sub{font-size:11px;color:var(--sub);font-weight:400;padding:2px 10px 6px}
   .card .meta{padding:9px 10px}
   .card .name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;min-height:36px}
   .card .sub{font-size:11px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -252,9 +259,8 @@
   <div class="sheet-head"><div><div class="sheet-title">播放器</div><div class="sheet-sub" id="playersSub">选择输出设备</div></div><button class="sheet-close" onclick="closeSheets(null)" title="关闭">×</button></div>
   <div id="playersBody"><div class="loading">加载中…</div></div>
 </div>
-<div class="sheet" id="morePanel">
-  <div class="sheet-handle"></div>
-  <div class="sheet-head"><div><div class="sheet-title" id="moreTitle">歌单 / 排行榜</div><div class="sheet-sub" id="moreSub">选择操作</div></div><button class="sheet-close" onclick="closeSheets(null)" title="关闭">×</button></div>
+<div class="more-menu" id="morePanel">
+  <div class="more-menu-title" id="moreTitle">歌单 / 排行榜</div>
   <div id="moreBody"></div>
 </div>
 <div class="lyrics-overlay" id="lyricsOverlay">
@@ -365,54 +371,74 @@ async function addSong(uri,name){
   }catch(e){toast("点歌失败："+e.message);}
 }
 
-async function collectTrackUris(it){
+function slimTrack(t){
+  if(!t||!t.uri) return null;
+  const o={item_id:t.item_id,provider:t.provider,uri:t.uri,media_type:t.media_type||"track",name:t.name};
+  if(t.image) o.image=t.image;
+  else if(t.metadata?.images?.[0]) o.image=t.metadata.images[0];
+  return o;
+}
+async function collectTrackItems(it){
   if(!it) return [];
-  if(it.media_type==="tracklist") return (it.tracks||[]).map(t=>t.uri).filter(Boolean);
-  if(it.media_type==="track") return it.uri?[it.uri]:[];
+  if(it.media_type==="tracklist") return (it.tracks||[]).map(slimTrack).filter(Boolean);
+  if(it.media_type==="track") return [slimTrack(it)].filter(Boolean);
   if(it.media_type==="playlist"&&it.item_id){
     try{
       const tracks=await send("music/playlists/playlist_tracks",{item_id:it.item_id,provider_instance_id_or_domain:it.provider||""});
-      return (Array.isArray(tracks)?tracks:[]).map(t=>t.uri).filter(Boolean);
+      return (Array.isArray(tracks)?tracks:[]).map(slimTrack).filter(Boolean);
     }catch(e){}
   }
   const path=it.path||it.uri;
   if(path){
     try{
       const items=await send("music/browse",{path});
-      return (Array.isArray(items)?items:[]).filter(x=>x.media_type==="track"&&x.uri).map(x=>x.uri);
+      return (Array.isArray(items)?items:[]).filter(x=>x.media_type==="track").map(slimTrack).filter(Boolean);
     }catch(e){}
   }
   return [];
 }
-async function openMorePanel(k){
+function positionMoreMenu(anchor){
+  const menu=document.getElementById("morePanel");
+  const r=anchor.getBoundingClientRect();
+  const mw=menu.offsetWidth||220, mh=menu.offsetHeight||100;
+  let left=r.right-mw, top=r.bottom+6;
+  if(left<8)left=8;
+  if(left+mw>window.innerWidth-8)left=Math.max(8,window.innerWidth-mw-8);
+  if(top+mh>window.innerHeight-8)top=r.top-mh-6;
+  if(top<8)top=8;
+  menu.style.left=left+"px";
+  menu.style.top=top+"px";
+}
+async function openMorePanel(k,anchor){
   const it=REG[k];
   if(!it) return;
   const name=it.name||"歌单 / 排行榜";
-  MORE_CTX={uris:[],name};
+  MORE_CTX={items:[],name};
   document.getElementById("moreTitle").textContent=name;
-  document.getElementById("moreSub").textContent="正在获取歌曲…";
-  document.getElementById("moreBody").innerHTML='<div class="loading">加载中…</div>';
+  document.getElementById("moreBody").innerHTML='<div class="loading" style="padding:10px">加载中…</div>';
   closeSheets("more");
   moreOpen=true;
-  document.getElementById("morePanel").classList.add("show");
+  const panel=document.getElementById("morePanel");
+  panel.classList.add("show");
+  if(anchor) positionMoreMenu(anchor);
   try{
-    const uris=await collectTrackUris(it);
-    MORE_CTX.uris=uris;
-    document.getElementById("moreSub").textContent=uris.length?`共 ${uris.length} 首 · 替换当前播放列表`:"没有可播放的歌曲";
-    document.getElementById("moreBody").innerHTML=uris.length
-      ?`<button class="msheet-btn" onclick="playAllFromCtx()">▶ 播放全部歌曲（替换当前列表）</button>`
-      :'<div class="empty" style="padding:14px">没有可播放的歌曲</div>';
+    const items=await collectTrackItems(it);
+    MORE_CTX.items=items;
+    document.getElementById("moreBody").innerHTML=items.length
+      ?`<button class="more-menu-btn" onclick="playAllFromCtx()">${ICONS.playCircle}<span>播放全部歌曲 <span style="color:var(--sub);font-weight:400">(${items.length}首 · 替换当前列表)</span></span></button>`
+      :'<div class="more-menu-sub" style="padding:8px 10px">没有可播放的歌曲</div>';
+    if(anchor) positionMoreMenu(anchor);
   }catch(e){
-    document.getElementById("moreSub").textContent="获取失败";
-    document.getElementById("moreBody").innerHTML='<div class="msg err">加载失败：'+esc(e.message)+'</div>';
+    document.getElementById("moreBody").innerHTML='<div class="msg err" style="margin:4px">加载失败：'+esc(e.message)+'</div>';
+    if(anchor) positionMoreMenu(anchor);
   }
 }
 async function playAllFromCtx(){
-  const uris=MORE_CTX.uris||[];
-  if(!uris.length){toast("没有可播放的歌曲");return;}
+  const items=MORE_CTX.items||[];
+  if(!items.length){toast("没有可播放的歌曲");return;}
   try{
     const qid=await currentQueueId();
-    await send("player_queues/play_media",{queue_id:qid,media:uris,option:"replace"});
+    await send("player_queues/play_media",{queue_id:qid,media:items,option:"replace"});
     lyricsSongKey="";
     toast("已播放全部："+(MORE_CTX.name||"歌单"));
     refreshPlayerBar();
@@ -455,13 +481,13 @@ let REG=[];
 function reg(it){REG.push(it);return REG.length-1;}
 
 function moreBtnHtml(k,cls){
-  return `<button class="more-btn ${cls||""}" data-more="${k}" title="播放全部歌曲">···</button>`;
+  return `<button class="more-btn ${cls||""}" data-more="${k}" title="更多操作">${ICONS.moreV}</button>`;
 }
 function rowHtml(it){
   const play=isPlayable(it);
   const k=reg(it);
   const right=play?`<button class="add" data-add="${k}">点歌</button>`
-    :`${moreBtnHtml(k)}<span style='color:var(--sub)'>›</span>`;
+    :moreBtnHtml(k);
   return `<div class="row" data-k="${k}">
     ${coverHtml(it,"thumb")}
     <div class="info"><div class="t">${esc(it.name)}</div><div class="s">${esc(subText(it))}</div></div>
@@ -487,7 +513,7 @@ document.getElementById("app").addEventListener("click",e=>{
   const replay=e.target.closest("[data-replay]");
   if(replay){addSong(replay.dataset.replay,replay.dataset.title);return;}
   const more=e.target.closest("[data-more]");
-  if(more){openMorePanel(+more.dataset.more);return;}
+  if(more){openMorePanel(+more.dataset.more,more);return;}
   const el=e.target.closest("[data-k]");
   if(el){const it=REG[+el.dataset.k];if(it)enterItem(it);}
 });
@@ -678,6 +704,8 @@ const ICONS={
   playSm:svg('<path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" fill="currentColor" stroke="none"/>'),
   pauseSm:svg('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none"/>'),
   nextSm:svg('<path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/>'),
+  moreV:svg('<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>'),
+  playCircle:svg('<circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16" fill="currentColor" stroke="none"/>'),
 };
 function setIcon(id,name){const el=document.getElementById(id);if(el)el.innerHTML=ICONS[name];}
 setIcon("prevBtn","prev");
@@ -864,7 +892,7 @@ function closeSheets(except){
   if(except!=="volume"&&volumeOpen) toggleVolume();
   if(except!=="players"&&playersOpen){playersOpen=false;const p=document.getElementById("playersPanel");p.classList.remove("show");p.style.transform="";document.getElementById("nav-players").classList.remove("on");}
   if(except!=="group"&&groupOpen){groupOpen=false;const p=document.getElementById("groupPanel");p.classList.remove("show");p.style.transform="";document.getElementById("nav-group").classList.remove("on");}
-  if(except!=="more"&&moreOpen){moreOpen=false;const p=document.getElementById("morePanel");p.classList.remove("show");p.style.transform="";}
+  if(except!=="more"&&moreOpen){moreOpen=false;const p=document.getElementById("morePanel");p.classList.remove("show");}
 }
 // 下拉横杆关闭手势（参考 MA 原生弹出面板）
 function bindSheetDrag(panelId){
@@ -896,7 +924,6 @@ function bindSheetDrag(panelId){
 }
 bindSheetDrag("playersPanel");
 bindSheetDrag("groupPanel");
-bindSheetDrag("morePanel");
 function togglePlayersPanel(){
   const open=!playersOpen;
   closeSheets(open?"players":null);
