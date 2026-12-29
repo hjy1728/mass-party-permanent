@@ -47,6 +47,19 @@
   .cbtn.play svg{width:22px;height:22px}
   .cbtn.play:active{opacity:.88}
   .cbtn.on{color:var(--accent)}
+  /* ---- volume button (icon + percent) & popup (MA native style) ---- */
+  .cbtn.vol{flex-direction:column;gap:0;color:var(--accent)}
+  .cbtn.vol svg{width:20px;height:20px}
+  .vol-pct{font-size:9px;line-height:1.1;font-weight:700;color:var(--accent);white-space:nowrap}
+  .vol-panel{position:fixed;z-index:80;display:none;width:260px;max-width:calc(100vw - 24px);background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px rgba(0,0,0,.35);padding:14px 16px}
+  .vol-panel.show{display:block}
+  .vol-head{font-size:15px;font-weight:700;color:var(--txt)}
+  .vol-dev{font-size:11px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vol-row{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .vol-mute{background:none;border:0;color:var(--txt);padding:2px;cursor:pointer;display:flex;flex:none}
+  .vol-mute svg{width:20px;height:20px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+  .vol-range{flex:1;min-width:0;height:4px;accent-color:var(--accent);cursor:pointer}
+  .vol-num{font-size:12px;font-weight:600;color:var(--sub);min-width:30px;text-align:right}
   .wrap{padding:14px}
   .title{font-size:17px;font-weight:700;margin:2px 0 12px;display:flex;align-items:center;gap:8px}
   .back{background:var(--card2);border:0;color:var(--txt);border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer}
@@ -156,9 +169,19 @@
     <button class="cbtn" id="modeBtn" onclick="cycleMode()" title="切换播放模式"></button>
     <button class="cbtn" id="clearBtn" onclick="clearQueue()" title="清空播放列表"></button>
     <button class="cbtn" id="lyricsBtn" onclick="toggleLyrics()" title="歌词"></button>
+    <button class="cbtn vol" id="volumeBtn" onclick="toggleVolume()" title="音量"></button>
     <button class="cbtn" id="themeBtn" onclick="toggleTheme()" title="明亮/暗黑"></button>
   </div>
 </header>
+<div class="vol-panel" id="volumePanel">
+  <div class="vol-head">Volume</div>
+  <div class="vol-dev" id="volDev">当前播放器</div>
+  <div class="vol-row">
+    <button class="vol-mute" id="volMuteBtn" onclick="toggleMute()" title="静音"></button>
+    <input class="vol-range" id="volRange" type="range" min="0" max="100" value="80">
+    <span class="vol-num" id="volNum">80%</span>
+  </div>
+</div>
 <div id="toast"></div>
 <div class="wrap" id="app"><div class="loading">正在连接…</div></div>
 <nav class="nav">
@@ -219,6 +242,7 @@ function onmsg(raw){
       if(lyricsOpen) refreshLyricsState();
       if(state.view==="queue") refreshQueue();
     }
+    if(m.event==="player_updated"&&m.data&&typeof m.data==="object") updateVolumeFromPlayer(m.data);
     return;
   }
   if(m.message_id&&pending[m.message_id]){const p=pending[m.message_id];delete pending[m.message_id];if(m.error_code)p.rej(new Error(m.details||("错误 "+m.error_code)));else p.res(m.result);}
@@ -497,6 +521,9 @@ const ICONS={
   lyrics:svg('<path d="m11 7.601-5.994 8.19a1 1 0 0 0 .1 1.298l.817.818a1 1 0 0 0 1.314.087L15.09 12"/><path d="M16.5 21.174C15.5 20.5 14.372 20 13 20c-2.058 0-3.928 2.356-6 2-2.072-.356-2.775-3.369-1.5-4.5"/><circle cx="16" cy="7" r="5"/>'),
   sun:svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>'),
   moon:svg('<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>'),
+  volume2:svg('<path d="M11 5 6 9H2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4l5 4a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'),
+  volume1:svg('<path d="M11 5 6 9H2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4l5 4a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>'),
+  volumeX:svg('<path d="M11 5 6 9H2a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4l5 4a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>'),
 };
 function setIcon(id,name){const el=document.getElementById(id);if(el)el.innerHTML=ICONS[name];}
 setIcon("prevBtn","prev");
@@ -596,6 +623,75 @@ async function clearQueue(){
     if(lyricsOpen) refreshLyricsState();
   }catch(e){toast("清空失败："+e.message);}
 }
+
+/* ---------------- volume control (MA native style) ---------------- */
+let volumeOpen=false, volPlayerId="", volLevel=80, volMuted=false, volSendTimer=null;
+function setVolumeIcon(){
+  const icon=volMuted||volLevel<=0?"volumeX":volLevel<50?"volume1":"volume2";
+  setIcon("volumeBtn",icon);
+  setIcon("volMuteBtn",icon);
+  const pct=(volMuted?0:volLevel)+"%";
+  document.getElementById("volumeBtn").insertAdjacentHTML("beforeend",`<span class="vol-pct">${pct}</span>`);
+  document.getElementById("volNum").textContent=pct;
+  document.getElementById("volRange").value=volMuted?0:volLevel;
+}
+function updateVolumeFromPlayer(p){
+  if(!p||(volPlayerId&&p.player_id&&p.player_id!==volPlayerId)) return;
+  if(p.player_id) volPlayerId=p.player_id;
+  const lv=p.volume_level??p.group_volume;
+  if(lv!=null) volLevel=Math.max(0,Math.min(100,Math.round(lv)));
+  if(p.volume_muted!=null) volMuted=!!p.volume_muted;
+  if(p.name) document.getElementById("volDev").textContent=p.name;
+  setVolumeIcon();
+}
+async function refreshVolume(){
+  try{
+    const pid=await currentQueueId();
+    if(!pid) return;
+    volPlayerId=pid;
+    const p=await send("players/get",{player_id:pid});
+    if(p) updateVolumeFromPlayer(p);
+  }catch(e){}
+}
+function positionVolumePanel(){
+  const btn=document.getElementById("volumeBtn").getBoundingClientRect();
+  const panel=document.getElementById("volumePanel");
+  panel.style.right=Math.max(12,window.innerWidth-btn.right)+"px";
+  panel.style.bottom=(window.innerHeight-btn.top+10)+"px";
+}
+function toggleVolume(){
+  volumeOpen=!volumeOpen;
+  document.getElementById("volumePanel").classList.toggle("show",volumeOpen);
+  document.getElementById("volumeBtn").classList.toggle("on",volumeOpen);
+  if(volumeOpen){positionVolumePanel();refreshVolume();}
+}
+function applyVolume(level){
+  volLevel=Math.max(0,Math.min(100,Math.round(level)));
+  volMuted=volLevel===0;
+  setVolumeIcon();
+  clearTimeout(volSendTimer);
+  volSendTimer=setTimeout(async()=>{
+    try{
+      const pid=await currentQueueId();
+      await send("players/cmd/volume_set",{player_id:pid,volume_level:volLevel});
+    }catch(e){toast("音量设置失败："+e.message);}
+  },80);
+}
+async function toggleMute(){
+  try{
+    const pid=await currentQueueId();
+    await send("players/cmd/volume_mute",{player_id:pid,muted:!volMuted});
+    volMuted=!volMuted;
+    setVolumeIcon();
+  }catch(e){toast("静音失败："+e.message);}
+}
+document.getElementById("volRange").addEventListener("input",e=>applyVolume(+e.target.value));
+document.addEventListener("click",e=>{
+  if(!volumeOpen)return;
+  if(!e.target.closest("#volumePanel")&&!e.target.closest("#volumeBtn"))toggleVolume();
+});
+window.addEventListener("resize",()=>{if(volumeOpen)positionVolumePanel();});
+setVolumeIcon();
 
 /* ---------------- synced lyrics ---------------- */
 let lyricsOpen=false, lyricsTimer=null, lyricsBusy=false, lyricsLastSync=0;
@@ -754,6 +850,7 @@ async function connect(){
     }
     goHome();
     refreshPlayerBar();
+    refreshVolume();
   }catch(e){
     document.getElementById("app").innerHTML='<div class="msg err">连接失败：'+esc(e.message)+'<br>请确认网络正常后刷新页面。</div>';
   }
