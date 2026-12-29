@@ -478,7 +478,7 @@ function doSearch(){
 
 let PARTY_CFG={enable_boost:true,request_badge_color:"#2D6A4F",boost_badge_color:"#B55522"};
 let queueBusy=false;
-function queueRowHtml(it,i,status){
+function queueRowHtml(it,i,status,canBoost){
   const media=it.media_item||it;
   const attrs=it.extra_attributes||{};
   const boosted=!!attrs.party_boosted;
@@ -492,7 +492,7 @@ function queueRowHtml(it,i,status){
     right=`<span class="qbadge boosted" style="background:${esc(PARTY_CFG.boost_badge_color||"#B55522")}">⚡ 已优先</span>`;
   }else{
     const req=isGuest?`<span class="qbadge request" style="background:${esc(PARTY_CFG.request_badge_color||"#2D6A4F")}">要求</span>`:"";
-    const boostBtn=PARTY_CFG.enable_boost?`<button class="qboost" data-boost="${esc(it.queue_item_id||"")}">⚡ 优先</button>`:"";
+    const boostBtn=(PARTY_CFG.enable_boost&&canBoost)?`<button class="qboost" data-boost="${esc(it.queue_item_id||"")}">⚡ 优先</button>`:"";
     right=req+boostBtn;
   }
   return `<div class="row qrow ${status==="playing"?"playing":status==="played"?"played":""}">
@@ -505,7 +505,9 @@ async function renderQueue(){
   if(queueBusy) return;
   queueBusy=true;
   try{
-    const player=await send("party/player",{});
+    const player=await currentQueueId();
+    let partyPlayer="";try{partyPlayer=await send("party/player",{});}catch(e){}
+    const canBoost=(player===partyPlayer);
     const [q,rawItems]=await Promise.all([
       send("player_queues/get",{queue_id:player}),
       send("player_queues/items",{queue_id:player,limit:100}),
@@ -519,13 +521,13 @@ async function renderQueue(){
     const next=items.slice(cur+1);
     let html="";
     if(played.length){
-      html+=`<div class="qsec">已播放 (${played.length})</div><div class="list">${played.map((it,i)=>queueRowHtml(it,i,"played")).join("")}</div>`;
+      html+=`<div class="qsec">已播放 (${played.length})</div><div class="list">${played.map((it,i)=>queueRowHtml(it,i,"played",canBoost)).join("")}</div>`;
     }
     if(playing){
-      html+=`<div class="qsec cur">● 正在播放</div><div class="list">${queueRowHtml(playing,cur,"playing")}</div>`;
+      html+=`<div class="qsec cur">● 正在播放</div><div class="list">${queueRowHtml(playing,cur,"playing",canBoost)}</div>`;
     }
     if(next.length){
-      html+=`<div class="qsec">接下来播放 (${next.length})</div><div class="list">${next.map((it,i)=>queueRowHtml(it,cur+1+i,"next")).join("")}</div>`;
+      html+=`<div class="qsec">接下来播放 (${next.length})</div><div class="list">${next.map((it,i)=>queueRowHtml(it,cur+1+i,"next",canBoost)).join("")}</div>`;
     }
     body.innerHTML=html;
   }catch(e){
@@ -599,9 +601,17 @@ function toggleTheme(){
 applyTheme(document.documentElement.dataset.theme==="light"?"light":"dark");
 
 /* ---------------- playback controls ---------------- */
+const QUEUE_KEY="party_plaza_queue";
 let queueIdCache="";
 async function currentQueueId(){
   if(queueIdCache) return queueIdCache;
+  let saved="";try{saved=localStorage.getItem(QUEUE_KEY)||"";}catch(e){}
+  if(saved){
+    try{
+      const list=await send("players/all",{});
+      if(Array.isArray(list)&&list.find(p=>p.player_id===saved&&p.available)){queueIdCache=saved;return queueIdCache;}
+    }catch(e){}
+  }
   queueIdCache=await send("party/player",{});
   if(!queueIdCache) throw new Error("没有可用的播放队列");
   return queueIdCache;
@@ -865,6 +875,7 @@ async function transferTo(targetPid){
     if(src===targetPid)return;
     await send("player_queues/transfer",{source_queue_id:src,target_queue_id:targetPid,auto_play:true});
     queueIdCache=targetPid;
+    try{localStorage.setItem(QUEUE_KEY,targetPid);}catch(e){}
     volPlayerId=targetPid;
     lyricsSongKey="";
     toast("已切换到 "+(playerById(targetPid)?.name||"目标设备"));
