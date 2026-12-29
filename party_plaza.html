@@ -656,8 +656,9 @@ async function refreshVolume(){
 function positionVolumePanel(){
   const btn=document.getElementById("volumeBtn").getBoundingClientRect();
   const panel=document.getElementById("volumePanel");
+  panel.style.bottom="auto";
   panel.style.right=Math.max(12,window.innerWidth-btn.right)+"px";
-  panel.style.bottom=(window.innerHeight-btn.top+10)+"px";
+  panel.style.top=(btn.bottom+10)+"px";
 }
 function toggleVolume(){
   volumeOpen=!volumeOpen;
