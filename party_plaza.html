@@ -1261,39 +1261,25 @@ function toggleLyrics(){lyricsOpen?closeLyrics():openLyrics();}
 
 async function connect(){
   const params=new URLSearchParams(location.search);
-  let code=params.get("join");
-  const isGuestEntry=!code;
+  const code=params.get("join");
+  if(!code){
+    document.getElementById("app").innerHTML='<div class="msg err">请通过「局域网永久链接」访问（需连家里 WiFi 并携带 join 码）。</div>';
+    return;
+  }
   try{
     ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
     await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=rej;});
     ws.onmessage=e=>onmsg(e.data);
     await new Promise(r=>{const h=()=>{ws.removeEventListener("message",h);r();};ws.addEventListener("message",h);});
-    let expiresAt=null;
-    if(isGuestEntry){
-      // 访客卡：无 join 码，碰一次自动签发 24h 限时访客码
-      const issued=await send("party_permanent/issue_guest_code",{});
-      code=issued&&issued.code;
-      expiresAt=issued&&issued.expires_at;
-      if(!code) throw new Error("无法签发访客码");
-    }
     const ex=await send("auth/join_code/exchange",{code});
-    if(!ex||!ex.access_token) throw new Error("访客码无效或已过期，请重新碰 NFC 卡");
+    if(!ex||!ex.access_token) throw new Error("永久码无效，请重新碰 NFC 卡 / 扫二维码");
     await send("auth",{token:ex.access_token});
-    if(isGuestEntry&&expiresAt){
-      const ms=new Date(expiresAt).getTime()-Date.now();
-      if(ms>0&&ms<0x7fffffff){
-        setTimeout(()=>{
-          try{ws.close();}catch(e){}
-          document.getElementById("app").innerHTML='<div class="msg err">访客权限已到期（24 小时），请重新碰 NFC 卡获取权限。</div>';
-        },ms);
-      }
-    }
     goHome();
     refreshPlayerBar();
     refreshVolume();
     refreshGroupBadge();
   }catch(e){
-    document.getElementById("app").innerHTML='<div class="msg err">连接失败：'+esc(e.message)+'<br>请确认网络正常后刷新页面。</div>';
+    document.getElementById("app").innerHTML='<div class="msg err">连接失败：'+esc(e.message)+'<br>请确认已连家里 WiFi 并刷新页面。</div>';
   }
 }
 

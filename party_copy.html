@@ -29,7 +29,7 @@
 </div>
 <script>
 const params = new URLSearchParams(location.search);
-const kind = params.get("kind") === "owner" ? "主人链接" : "访客链接";
+const kind = "局域网永久链接";
 const text = params.get("url") || "";
 document.getElementById("url").textContent = text;
 document.getElementById("title").textContent = "正在复制" + kind + "…";

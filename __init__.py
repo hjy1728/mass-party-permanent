@@ -1,11 +1,11 @@
 """Party Permanent QR plugin for Music Assistant.
 
-Two permanent NFC/QR targets:
-  * Owner (LAN): plain MA address, full control via the browser's existing login.
-  * Guest (WAN): external base_url + permanent join code, guest-only song requests.
+One permanent NFC/QR target:
+  * LAN permanent link: MA LAN address + permanent join code, guest-only song
+    requests on the party plaza page, reachable only on the home LAN.
 
-The guest join code is long-lived (default 100 years, unlimited uses) and
-auto-renewed, so neither QR ever expires.
+The join code is long-lived (default 100 years, unlimited uses) and
+auto-renewed, so the link never expires.
 """
 
 from __future__ import annotations
@@ -31,20 +31,15 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------- constants
 DOMAIN = "party_permanent"
 
-CONF_BASE_URL = "base_url"                    # owner / LAN address
-CONF_GUEST_BASE_URL = "guest_base_url"        # guest / WAN address
+CONF_BASE_URL = "base_url"                    # LAN address
 CONF_LIFETIME_DAYS = "lifetime_days"
 CONF_AUTO_RENEW = "auto_renew"
 CONF_RENEW_INTERVAL_HOURS = "renew_interval_hours"
 
 PARTY_GUEST_USER = "party_guest"
 PARTY_GUEST_DISPLAY_NAME = "Party Guest"
-PARTY_GUEST_24H_USER = "party_guest_24h"
-PARTY_GUEST_24H_DISPLAY_NAME = "Party Guest (24h)"
-GUEST_24H_CODE_HOURS = 24
 
 DEFAULT_BASE_URL = "http://192.168.1.100:8095"
-DEFAULT_GUEST_BASE_URL = "https://ma.example.com"
 DEFAULT_LIFETIME_DAYS = 36500  # 100 years
 DEFAULT_RENEW_INTERVAL_HOURS = 24
 RENEW_WHEN_BELOW_DAYS = 3650  # renew when less than ~10 years remain
@@ -55,16 +50,14 @@ STATUS_FILENAME = "status.json"
 # output file names
 OWNER_QR_FILENAME = "owner_qr.png"
 OWNER_LINK_FILENAME = "owner_link.txt"
-GUEST_QR_FILENAME = "guest_qr.png"
-GUEST_LINK_FILENAME = "guest_link.txt"
 # compatibility aliases (previous single-QR version)
 LEGACY_QR_FILENAME = "permanent_qr.png"
 LEGACY_LINK_FILENAME = "permanent_link.txt"
 
-# guest plaza web page (served from MA frontend assets dir via /assets/<name>)
+# plaza web page (served from MA frontend assets dir via /assets/<name>)
 PLAZA_HTML_FILENAME = "party_plaza.html"
 PLAZA_PATH = "/assets/" + PLAZA_HTML_FILENAME
-# one-click copy helper page for the owner/guest links in the config UI
+# one-click copy helper page for the LAN permanent link in the config UI
 COPY_HTML_FILENAME = "party_copy.html"
 COPY_PATH = "/assets/" + COPY_HTML_FILENAME
 
@@ -129,7 +122,7 @@ async def setup(
 
 
 class PartyPermanentPlugin(PluginProvider):
-    """Permanent owner (LAN) + guest (WAN) join link / QR provider."""
+    """Permanent LAN join link / QR provider."""
 
     def __init__(
         self,
@@ -148,22 +141,20 @@ class PartyPermanentPlugin(PluginProvider):
         """Return Config entries to configure this provider."""
         status = _read_status(self.mass)
         code = status.get("code")
-        owner_url = self._owner_card_url(str(code)) if code else self._owner_base_url()
-        guest_url = self._guest_url(str(code))
-        owner_qr = _qr_data_uri(self.mass, OWNER_QR_FILENAME)
-        guest_qr = _qr_data_uri(self.mass, GUEST_QR_FILENAME)
+        link_url = self._owner_card_url(str(code)) if code else self._owner_base_url()
+        link_qr = _qr_data_uri(self.mass, OWNER_QR_FILENAME)
 
         entries: list[ConfigEntry] = []
 
-        # ---- OWNER (LAN) ----
+        # ---- 局域网永久链接 ----
         entries.append(
             ConfigEntry(
                 key="owner_section",
                 type=ConfigEntryType.LABEL,
-                label="【主人模式 · 局域网 · 点歌广场】碰此标签进入局域网点歌广场（永久码，无时限）",
+                label="【局域网永久链接】连家里 WiFi 后碰 NFC / 扫码进入点歌广场（永久码，无时限）",
                 description=(
-                    "前提：手机连家里局域网 WiFi。主人卡指向局域网点歌广场并携带永久码，可长期使用、无 24 小时限制；"
-                    "客人连上局域网 WiFi 刷此卡同样获得点歌权限，离开局域网即无法访问。"
+                    "唯一入口：手机连家里局域网 WiFi，碰此 NFC 贴纸或扫此二维码进入局域网点歌广场，"
+                    "携带永久码、可长期使用、无时限。客人离开局域网即无法访问，安全边界由局域网保证。"
                 ),
             )
         )
@@ -173,7 +164,7 @@ class PartyPermanentPlugin(PluginProvider):
                 type=ConfigEntryType.STRING,
                 default_value=DEFAULT_BASE_URL,
                 required=True,
-                label="主人地址（局域网根地址，不带 /?join=）",
+                label="局域网地址（MA 根地址，不带 /?join=）",
                 description="例如 http://192.168.1.100:8095。手机需与 MA 在同一局域网。",
             )
         )
@@ -181,8 +172,8 @@ class PartyPermanentPlugin(PluginProvider):
             ConfigEntry(
                 key="owner_url_label",
                 type=ConfigEntryType.LABEL,
-                label=f"主人 NFC 地址：{owner_url}",
-                description="复制这一行写进主人贴纸 / 生成主人二维码，或点下方按钮一键复制。",
+                label=f"局域网永久链接：{link_url}",
+                description="复制这一行写进 NFC 贴纸 / 生成二维码，或点下方按钮一键复制。",
             )
         )
         entries.append(
@@ -190,72 +181,18 @@ class PartyPermanentPlugin(PluginProvider):
                 key="copy_owner_url_action",
                 type=ConfigEntryType.ACTION,
                 action="copy_owner_url",
-                label="📋 复制主人链接",
-                action_label="📋 复制主人链接",
+                label="📋 复制局域网永久链接",
+                action_label="📋 复制局域网永久链接",
                 required=False,
             )
         )
-        if owner_qr:
+        if link_qr:
             entries.append(
                 ConfigEntry(
                     key="owner_qr_image",
                     type=ConfigEntryType.IMAGE,
-                    label="主人二维码（局域网全权限）",
-                    default_value=owner_qr,
-                    required=False,
-                )
-            )
-
-        # ---- GUEST (WAN) ----
-        entries.append(
-            ConfigEntry(
-                key="guest_section",
-                type=ConfigEntryType.LABEL,
-                label="【访客模式 · 外网 · 24小时限时】碰一次 NFC 获得 24 小时点歌权限，过期自动失效",
-                description=(
-                    "访客无需连局域网，碰一次贴纸打开固定入口即自动签发一个 24 小时有效的访客码；"
-                    "24 小时后权限失效，需再次碰 NFC 重新获得。访客码只授予点歌广场权限，非全权限。"
-                ),
-            )
-        )
-        entries.append(
-            ConfigEntry(
-                key=CONF_GUEST_BASE_URL,
-                type=ConfigEntryType.STRING,
-                default_value=DEFAULT_GUEST_BASE_URL,
-                required=True,
-                label="访客外网地址（根地址，不带路径）",
-                description=(
-                    f"默认 {DEFAULT_GUEST_BASE_URL}（你的外网反代）。"
-                    "插件会自动补上 /assets/party_plaza.html（不带码，打开时自动签发 24h 访客码）。反代需已指向 MA。"
-                ),
-            )
-        )
-        entries.append(
-            ConfigEntry(
-                key="guest_url_label",
-                type=ConfigEntryType.LABEL,
-                label=f"访客 NFC 地址：{guest_url}",
-                description="复制这一行写进访客贴纸 / 生成访客二维码，或点下方按钮一键复制。",
-            )
-        )
-        entries.append(
-            ConfigEntry(
-                key="copy_guest_url_action",
-                type=ConfigEntryType.ACTION,
-                action="copy_guest_url",
-                label="📋 复制访客链接",
-                action_label="📋 复制访客链接",
-                required=False,
-            )
-        )
-        if guest_qr:
-            entries.append(
-                ConfigEntry(
-                    key="guest_qr_image",
-                    type=ConfigEntryType.IMAGE,
-                    label="访客二维码（外网仅点歌）",
-                    default_value=guest_qr,
+                    label="局域网永久链接二维码（仅局域网可用）",
+                    default_value=link_qr,
                     required=False,
                 )
             )
@@ -265,8 +202,8 @@ class PartyPermanentPlugin(PluginProvider):
                 key="usage_guide",
                 type=ConfigEntryType.LABEL,
                 label=(
-                    "写卡：NFC Tools → 写入 → 添加记录 → URL/URI → 粘贴对应地址 → 贴近贴纸。"
-                    "主人贴纸写“主人地址”，访客贴纸写“访客地址”，不要混用。"
+                    "写卡：NFC Tools → 写入 → 添加记录 → URL/URI → 粘贴“局域网永久链接” → 贴近贴纸。"
+                    "iPhone 无法碰 NFC 连 WiFi / 自动配网，可把同一链接做成二维码供扫码；"
                     "改地址后重启 MA 才会重新生成二维码。"
                 ),
             )
@@ -278,7 +215,7 @@ class PartyPermanentPlugin(PluginProvider):
                 default_value=DEFAULT_LIFETIME_DAYS,
                 range=(1, 36500),
                 required=True,
-                label="访客永久码有效期（天）",
+                label="永久码有效期（天）",
                 description="默认 36500 天（约 100 年）。到期前自动续期，实际不会过期。",
             ),
             ConfigEntry(
@@ -303,25 +240,19 @@ class PartyPermanentPlugin(PluginProvider):
         return tuple(entries)
 
     async def handle_config_action(self, action: str) -> ConfigActionResult | None:
-        """Open the copy helper page so the browser copies the requested link."""
-        if action not in ("copy_owner_url", "copy_guest_url"):
+        """Open the copy helper page so the browser copies the LAN permanent link."""
+        if action != "copy_owner_url":
             return await super().handle_config_action(action)
 
         code = _read_status(self.mass).get("code")
-        if action == "copy_owner_url":
-            kind, label = "owner", "主人链接"
-            link = self._owner_card_url(str(code)) if code else self._owner_base_url()
-        else:
-            kind, label = "guest", "访客链接"
-            link = self._guest_url(str(code or ""))
-
+        link = self._owner_card_url(str(code)) if code else self._owner_base_url()
         copy_url = (
-            f"{self._guest_base_url()}{COPY_PATH}"
-            f"?kind={kind}&url={quote(link, safe='')}"
+            f"{self._owner_base_url()}{COPY_PATH}"
+            f"?kind=owner&url={quote(link, safe='')}"
         )
         return ConfigActionResult(
             open_url=copy_url,
-            message=f"已打开{label}复制页，将自动复制到剪贴板",
+            message="已打开局域网永久链接复制页，将自动复制到剪贴板",
         )
 
     # --------------------------------------------------------------- hooks
@@ -329,13 +260,6 @@ class PartyPermanentPlugin(PluginProvider):
         """Called by MA after config resolve: sync plaza page, issue code, start renew."""
         _sync_plaza_page(self.mass)
         await self.ensure_permanent_code(force=False)
-        self._unregister_handles.append(
-            self.mass.register_api_command(
-                "party_permanent/issue_guest_code",
-                self.issue_guest_code,
-                authenticated=False,
-            )
-        )
         if bool(self.config.get_value(CONF_AUTO_RENEW, True)):
             self._renew_task = asyncio.create_task(self._renew_loop())
             self.logger.info("Permanent party code auto-renew task started")
@@ -350,33 +274,9 @@ class PartyPermanentPlugin(PluginProvider):
         self._unregister_handles.clear()
         self.logger.info("Party Permanent QR unloaded (join code left intact)")
 
-    # --------------------------------------------------------- public API
-    async def issue_guest_code(self) -> dict[str, Any]:
-        """Issue a 24h guest join code on NFC tap (public, unauthenticated).
-
-        Uses a dedicated guest account so revoking/short-lived codes never
-        affect the permanent LAN owner code. Each tap revokes the previous
-        24h code, giving a fresh 24h window from that tap.
-        """
-        guest = await guest_access.get_or_create_guest_user(
-            self.mass, PARTY_GUEST_24H_USER, PARTY_GUEST_24H_DISPLAY_NAME
-        )
-        await self.mass.webserver.auth.revoke_join_codes(guest)
-        code, expires_at = await self.mass.webserver.auth.generate_join_code(
-            user=guest,
-            expires_in_hours=GUEST_24H_CODE_HOURS,
-            max_uses=0,
-            device_name="Party Guest (24h NFC)",
-        )
-        return {"code": code, "expires_at": expires_at.isoformat()}
-
     # ------------------------------------------------------------- helpers
     def _owner_base_url(self) -> str:
         value = str(self.config.get_value(CONF_BASE_URL, DEFAULT_BASE_URL) or DEFAULT_BASE_URL)
-        return value.rstrip("/")
-
-    def _guest_base_url(self) -> str:
-        value = str(self.config.get_value(CONF_GUEST_BASE_URL, DEFAULT_GUEST_BASE_URL) or DEFAULT_GUEST_BASE_URL)
         return value.rstrip("/")
 
     def _lifetime_hours(self) -> int:
@@ -415,12 +315,8 @@ class PartyPermanentPlugin(PluginProvider):
             self.logger.warning("Could not read join codes: %s", exc)
             return None
 
-    def _guest_url(self, code: str) -> str:
-        """WAN guest NFC entry: no join code, triggers 24h code issuance on load."""
-        return f"{self._guest_base_url()}{PLAZA_PATH}"
-
     def _owner_card_url(self, code: str) -> str:
-        """LAN owner NFC entry: plaza with the permanent code (LAN-only reachability)."""
+        """LAN permanent link: plaza with the permanent code (LAN-only reachability)."""
         return f"{self._owner_base_url()}{PLAZA_PATH}?join={code}"
 
     @staticmethod
@@ -429,22 +325,19 @@ class PartyPermanentPlugin(PluginProvider):
             handle.write(text)
 
     def _write_outputs(self, code: str, expires_at: datetime) -> None:
-        """Write owner+guest link text, QR PNGs and status JSON."""
+        """Write LAN permanent link text, QR PNG and status JSON."""
         out_dir = _sticker_dir(self.mass)
-        owner_url = self._owner_card_url(code)
-        guest_url = self._guest_url(code)
+        link_url = self._owner_card_url(code)
 
         # link text files
-        self._write_text(os.path.join(out_dir, OWNER_LINK_FILENAME), owner_url + "\n")
-        self._write_text(os.path.join(out_dir, GUEST_LINK_FILENAME), guest_url + "\n")
-        # legacy alias keeps pointing at the guest (WAN) URL for old readers
-        self._write_text(os.path.join(out_dir, LEGACY_LINK_FILENAME), guest_url + "\n")
+        self._write_text(os.path.join(out_dir, OWNER_LINK_FILENAME), link_url + "\n")
+        # legacy aliases keep pointing at the LAN permanent link for old readers
+        self._write_text(os.path.join(out_dir, LEGACY_LINK_FILENAME), link_url + "\n")
 
         status = {
             "code": code,
-            "owner_url": owner_url,
-            "guest_url": guest_url,
-            "url": guest_url,  # legacy field
+            "owner_url": link_url,
+            "url": link_url,  # legacy field
             "expires_at": expires_at.isoformat(),
             "updated_at": _utc().isoformat(),
             "max_uses": 0,
@@ -457,20 +350,16 @@ class PartyPermanentPlugin(PluginProvider):
         try:
             import segno
 
-            for url, filename in (
-                (owner_url, OWNER_QR_FILENAME),
-                (guest_url, GUEST_QR_FILENAME),
-                (guest_url, LEGACY_QR_FILENAME),
-            ):
-                qr = segno.make(url, error="m")
+            for filename in (OWNER_QR_FILENAME, LEGACY_QR_FILENAME):
+                qr = segno.make(link_url, error="m")
                 qr.save(os.path.join(out_dir, filename), scale=8, border=4)
-            self.logger.info("Owner + guest QR written to %s", out_dir)
+            self.logger.info("LAN permanent link QR written to %s", out_dir)
         except Exception as exc:  # pragma: no cover - defensive
             self.logger.warning("QR generation failed (segno missing?): %s", exc)
 
     # ----------------------------------------------------------- main logic
     async def ensure_permanent_code(self, force: bool = False) -> str | None:
-        """Ensure a long-lived, unlimited-use join code exists; return guest URL."""
+        """Ensure a long-lived, unlimited-use join code exists; return LAN permanent link."""
         async with self._lock:
             guest_user = await self._get_guest_user()
             info = await self._active_code_info(guest_user)
@@ -501,7 +390,7 @@ class PartyPermanentPlugin(PluginProvider):
                 info = {"expires_dt": expires_at}
 
             self._write_outputs(code, info["expires_dt"])
-            return self._guest_url(code)
+            return self._owner_card_url(code)
 
     async def _renew_loop(self) -> None:
         hours = int(self.config.get_value(CONF_RENEW_INTERVAL_HOURS, DEFAULT_RENEW_INTERVAL_HOURS))
@@ -517,13 +406,13 @@ class PartyPermanentPlugin(PluginProvider):
 
     # -------------------------------------------------------------- api commands
     async def get_permanent_url(self) -> str:
-        """Return the permanent guest join URL (used by dashboards/scripts)."""
+        """Return the LAN permanent link (used by dashboards/scripts)."""
         url = await self.ensure_permanent_code(force=False)
         assert url is not None
         return url
 
     async def get_owner_url(self) -> str:
-        """Return the owner (LAN) URL."""
+        """Return the LAN permanent link."""
         return self._owner_base_url()
 
     def get_sticker_dir(self) -> str:
