@@ -119,6 +119,8 @@
   .sheet-sec{font-size:12px;font-weight:700;color:var(--sub);margin:12px 2px 7px}
   .sheet-sec:first-of-type{margin-top:0}
   .pcard{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+  .pcard.switchable{cursor:pointer}
+  .pcard.switchable:active{transform:scale(.985)}
   .pcard.active{background:color-mix(in srgb,var(--accent) 12%,var(--card2));border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
   .pcard-top{display:flex;align-items:center;gap:10px}
   .pcard-ico{width:34px;height:34px;border-radius:9px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--sub);flex:none}
@@ -872,8 +874,8 @@ async function refreshPlayersPanel(){
         ?`<div class="pcard-vol"><input type="range" min="0" max="100" value="${pct}" oninput="panelSetVolume(this.value)"><span>${pct}%</span></div>`:"";
       const right=active
         ?`<span class="pcard-tag">此设备</span>`
-        :`<button class="pcard-play" onclick="transferTo('${esc(p.player_id)}')" title="切换到此设备">${ICONS.playSm}</button>`;
-      return `<div class="pcard ${active?"active":""}">
+        :`<span class="pcard-play">${ICONS.playSm}</span>`;
+      return `<div class="pcard ${active?"active":"switchable"}" ${active?"":`onclick="transferTo('${esc(p.player_id)}')"`}>
         <div class="pcard-top">
           <div class="pcard-ico">${ICONS.speaker}</div>
           <div class="pcard-info"><div class="pcard-name">${esc(p.name)}</div><div class="pcard-sub">${playing?"正在播放":(p.state==="paused"?"已暂停":"空闲")}</div></div>
