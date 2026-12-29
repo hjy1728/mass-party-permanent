@@ -336,7 +336,16 @@ function isPlayable(it){return it.media_type==="track" && it.uri;}
 
 async function addSong(uri,name){
   try{
-    await send("party/add_to_queue",{uri});
+    const qid=await currentQueueId();
+    let partyPlayer="";try{partyPlayer=await send("party/player",{});}catch(e){}
+    if(qid===partyPlayer){
+      await send("party/add_to_queue",{uri});
+    }else{
+      // 非 Party 设定播放器：把歌曲加入当前选中播放器自己的队列，并在空闲时起播
+      await send("player_queues/play_media",{queue_id:qid,media:uri,option:"add"});
+      const q=await send("player_queues/get",{queue_id:qid});
+      if(q&&q.state!=="playing") await send("player_queues/play",{queue_id:qid});
+    }
     toast("已点歌："+(name||"歌曲"));
   }catch(e){toast("点歌失败："+e.message);}
 }
@@ -621,19 +630,28 @@ async function activeQueueId(){
   }catch(e){}
   return "";
 }
+function rememberQueue(pid){
+  queueIdCache=pid;
+  volPlayerId=pid;
+  try{localStorage.setItem(QUEUE_KEY,pid);}catch(e){}
+}
 async function currentQueueId(){
   if(queueIdCache) return queueIdCache;
-  const active=await activeQueueId();
-  if(active){queueIdCache=active;return queueIdCache;}
   let saved="";try{saved=localStorage.getItem(QUEUE_KEY)||"";}catch(e){}
   if(saved){
     try{
       const list=await send("players/all",{});
-      if(Array.isArray(list)&&list.find(p=>p.player_id===saved&&p.available)){queueIdCache=saved;return queueIdCache;}
+      if(Array.isArray(list)&&list.find(p=>p.player_id===saved&&p.available)){
+        rememberQueue(saved);
+        return queueIdCache;
+      }
     }catch(e){}
   }
-  queueIdCache=await send("party/player",{});
-  if(!queueIdCache) throw new Error("没有可用的播放队列");
+  let fallback="";
+  try{fallback=await send("party/player",{});}catch(e){}
+  if(!fallback) fallback=await activeQueueId();
+  if(!fallback) throw new Error("没有可用的播放队列");
+  rememberQueue(fallback);
   return queueIdCache;
 }
 const PLAY_MODES=[
@@ -909,7 +927,7 @@ async function refreshPlayersPanel(){
       const right=active
         ?`<span class="pcard-tag">此设备</span>`
         :`<span class="pcard-play">${ICONS.playSm}</span>`;
-      return `<div class="pcard ${active?"active":"switchable"}" ${active?"":`onclick="transferTo('${esc(p.player_id)}')"`}>
+      return `<div class="pcard ${active?"active":"switchable"}" ${active?"":`onclick="selectPlayer('${esc(p.player_id)}')"`}>
         <div class="pcard-top">
           <div class="pcard-ico">${ICONS.speaker}</div>
           <div class="pcard-info"><div class="pcard-name">${esc(p.name)}</div><div class="pcard-sub">${playing?"正在播放":(p.state==="paused"?"已暂停":"空闲")}</div></div>
@@ -919,24 +937,21 @@ async function refreshPlayersPanel(){
     }).join("")||'<div class="empty">暂无可用播放器</div>';
   }catch(e){body.innerHTML='<div class="msg err">加载失败：'+esc(e.message)+'</div>';}
 }
-async function transferTo(targetPid){
+async function selectPlayer(targetPid){
   try{
-    // 源队列取当前实际在播放/有曲目的活动队列，避免缓存指向空队列导致 transfer 失败
-    let src=await activeQueueId();
-    if(!src) src=await currentQueueId();
-    if(!src||src===targetPid){closeSheets(null);return;}
-    await send("player_queues/transfer",{source_queue_id:src,target_queue_id:targetPid,auto_play:true});
-    queueIdCache=targetPid;
-    try{localStorage.setItem(QUEUE_KEY,targetPid);}catch(e){}
-    volPlayerId=targetPid;
+    // 每个播放器使用各自队列：切换只选中目标播放器，不搬运队列、不自动起播
+    await fetchPlayers();
+    const target=playerById(targetPid);
+    if(!target||!target.available){toast("该播放器不可用");return;}
+    rememberQueue(targetPid);
     lyricsSongKey="";
-    toast("已切换到 "+(playerById(targetPid)?.name||"目标设备"));
+    toast("已切换到 "+target.name);
     refreshPlayerBar();
     refreshVolume();
     if(state.view==="queue")refreshQueue();
     if(lyricsOpen)refreshLyricsState();
-    closeSheets(null);
     refreshGroupBadge();
+    closeSheets(null);
   }catch(e){toast("切换失败："+e.message);}
 }
 function scheduleSheetsRefresh(){
