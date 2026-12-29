@@ -112,8 +112,8 @@
   /* ---- players / group sheets (MA native style) ---- */
   .sheet{position:fixed;z-index:80;display:none;right:12px;bottom:70px;width:min(350px,calc(100vw - 24px));max-height:62vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.4);padding:12px 14px 16px;-webkit-overflow-scrolling:touch}
   .sheet.show{display:block}
-  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px;cursor:pointer}
-  .sheet-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+  .sheet-handle{width:36px;height:4px;border-radius:99px;background:var(--line);margin:0 auto 12px;cursor:grab;touch-action:none}
+  .sheet-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;touch-action:none}
   .sheet-title{font-size:16px;font-weight:700;color:var(--txt)}
   .sheet-sub{font-size:11px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sheet-close{background:var(--card2);border:0;color:var(--sub);border-radius:8px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;line-height:1;flex:none}
@@ -233,12 +233,12 @@
   <div id="nav-players" onclick="togglePlayersPanel()"><span class="ic" id="navPlayersIc"></span>播放器</div>
 </nav>
 <div class="sheet" id="groupPanel">
-  <div class="sheet-handle" onclick="closeSheets(null)"></div>
+  <div class="sheet-handle"></div>
   <div class="sheet-head"><div><div class="sheet-title">成员</div><div class="sheet-sub" id="groupSub">当前播放器</div></div><button class="sheet-close" onclick="closeSheets(null)" title="关闭">×</button></div>
   <div id="groupBody"><div class="loading">加载中…</div></div>
 </div>
 <div class="sheet" id="playersPanel">
-  <div class="sheet-handle" onclick="closeSheets(null)"></div>
+  <div class="sheet-handle"></div>
   <div class="sheet-head"><div><div class="sheet-title">播放器</div><div class="sheet-sub" id="playersSub">选择输出设备</div></div><button class="sheet-close" onclick="closeSheets(null)" title="关闭">×</button></div>
   <div id="playersBody"><div class="loading">加载中…</div></div>
 </div>
@@ -759,9 +759,39 @@ let allPlayers=[];
 let panelVolTimer=null, sheetsRefreshTimer=null;
 function closeSheets(except){
   if(except!=="volume"&&volumeOpen) toggleVolume();
-  if(except!=="players"&&playersOpen){playersOpen=false;document.getElementById("playersPanel").classList.remove("show");document.getElementById("nav-players").classList.remove("on");}
-  if(except!=="group"&&groupOpen){groupOpen=false;document.getElementById("groupPanel").classList.remove("show");document.getElementById("nav-group").classList.remove("on");}
+  if(except!=="players"&&playersOpen){playersOpen=false;const p=document.getElementById("playersPanel");p.classList.remove("show");p.style.transform="";document.getElementById("nav-players").classList.remove("on");}
+  if(except!=="group"&&groupOpen){groupOpen=false;const p=document.getElementById("groupPanel");p.classList.remove("show");p.style.transform="";document.getElementById("nav-group").classList.remove("on");}
 }
+// 下拉横杆关闭手势（参考 MA 原生弹出面板）
+function bindSheetDrag(panelId){
+  const panel=document.getElementById(panelId);
+  const zones=[panel.querySelector(".sheet-handle"),panel.querySelector(".sheet-head")];
+  let startY=0, dy=0, dragging=false, captureEl=null;
+  zones.forEach(zone=>{
+    zone.addEventListener("pointerdown",e=>{
+      if(e.target.closest(".sheet-close")) return;
+      dragging=true; startY=e.clientY; dy=0; captureEl=zone;
+      panel.style.transition="none";
+      try{zone.setPointerCapture(e.pointerId);}catch(err){}
+    });
+    zone.addEventListener("pointermove",e=>{
+      if(!dragging||captureEl!==zone) return;
+      dy=Math.max(0,e.clientY-startY);
+      panel.style.transform=`translateY(${dy}px)`;
+    });
+    const finish=()=>{
+      if(!dragging||captureEl!==zone) return;
+      dragging=false; captureEl=null;
+      panel.style.transition="transform .18s ease";
+      if(dy>60){ panel.style.transform=""; closeSheets(null); }
+      else{ panel.style.transform=""; setTimeout(()=>{panel.style.transition="";},200); }
+    };
+    zone.addEventListener("pointerup",finish);
+    zone.addEventListener("pointercancel",finish);
+  });
+}
+bindSheetDrag("playersPanel");
+bindSheetDrag("groupPanel");
 function togglePlayersPanel(){
   const open=!playersOpen;
   closeSheets(open?"players":null);
