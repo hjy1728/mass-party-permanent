@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复制链接</title>
+<style>
+  :root{color-scheme:light dark}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f5fa;color:#1c2030}
+  @media (prefers-color-scheme:dark){body{background:#0f1117;color:#eef0f6}}
+  .box{width:100%;max-width:520px;background:#fff;border:1px solid #dde1ed;border-radius:16px;padding:28px;text-align:center;box-shadow:0 8px 30px rgba(30,35,60,.08)}
+  @media (prefers-color-scheme:dark){.box{background:#1a1d27;border-color:#2d3242;box-shadow:0 8px 30px rgba(0,0,0,.4)}}
+  .icon{font-size:42px;line-height:1.2}
+  .title{font-size:18px;font-weight:700;margin:12px 0}
+  .url{user-select:all;-webkit-user-select:all;word-break:break-all;background:#eceff7;border:1px solid #dde1ed;border-radius:10px;padding:12px;font-size:13px;color:#4b5568;text-align:left;margin:14px 0}
+  @media (prefers-color-scheme:dark){.url{background:#232736;border-color:#2d3242;color:#9aa2b8}}
+  .btn{background:linear-gradient(90deg,#ff5c8a,#7c5cff);border:0;color:#fff;border-radius:10px;padding:10px 22px;font-size:14px;font-weight:600;cursor:pointer}
+  .btn:active{transform:scale(.97)}
+  .hint{font-size:12px;opacity:.6;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="icon" id="icon">⏳</div>
+  <div class="title" id="title">正在复制…</div>
+  <div class="url" id="url"></div>
+  <button class="btn" id="retry" onclick="doCopy()">再次复制</button>
+  <div class="hint" id="hint">复制成功后本页会自动关闭</div>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const kind = params.get("kind") === "owner" ? "主人链接" : "访客链接";
+const text = params.get("url") || "";
+document.getElementById("url").textContent = text;
+document.getElementById("title").textContent = "正在复制" + kind + "…";
+
+async function doCopy() {
+  if (!text) {
+    document.getElementById("icon").textContent = "⚠️";
+    document.getElementById("title").textContent = "链接为空";
+    return;
+  }
+  let ok = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  } catch (e) {}
+  if (!ok) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.opacity = "0";
+      ta.style.userSelect = "text";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch (e) {}
+  }
+  if (ok) {
+    document.getElementById("icon").textContent = "✅";
+    document.getElementById("title").textContent = kind + "已复制到剪贴板";
+    setTimeout(() => { try { window.close(); } catch (e) {} }, 1000);
+  } else {
+    document.getElementById("icon").textContent = "⚠️";
+    document.getElementById("title").textContent = "自动复制失败，请点上方链接手动复制";
+    document.getElementById("hint").textContent = "点击链接文本即可全选，再按 Ctrl/Cmd+C";
+  }
+}
+doCopy();
+</script>
+</body>
+</html>

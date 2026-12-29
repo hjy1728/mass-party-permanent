@@ -16,8 +16,9 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
-from music_assistant_models.config_entries import ConfigEntry, ProviderConfig
+from music_assistant_models.config_entries import ConfigActionResult, ConfigEntry, ProviderConfig
 from music_assistant_models.enums import ConfigEntryType
 from music_assistant.helpers import guest_access
 from music_assistant.models.plugin import PluginProvider
@@ -60,6 +61,9 @@ LEGACY_LINK_FILENAME = "permanent_link.txt"
 # guest plaza web page (served from MA frontend assets dir via /assets/<name>)
 PLAZA_HTML_FILENAME = "party_plaza.html"
 PLAZA_PATH = "/assets/" + PLAZA_HTML_FILENAME
+# one-click copy helper page for the owner/guest links in the config UI
+COPY_HTML_FILENAME = "party_copy.html"
+COPY_PATH = "/assets/" + COPY_HTML_FILENAME
 
 
 def _utc() -> datetime:
@@ -94,22 +98,24 @@ def _qr_data_uri(mass: MusicAssistant, filename: str) -> str | None:
 
 
 def _sync_plaza_page(mass: MusicAssistant) -> None:
-    """Copy the plaza HTML into MA's frontend assets dir so /assets/party_plaza.html works."""
+    """Copy the plaza + copy-helper HTML into MA's frontend assets dir."""
     try:
         from music_assistant.controllers.webserver.controller import locate_frontend
 
         assets_dir = os.path.join(locate_frontend(), "assets")
         os.makedirs(assets_dir, exist_ok=True)
-        src = os.path.join(os.path.dirname(os.path.abspath(__file__)), PLAZA_HTML_FILENAME)
-        dst = os.path.join(assets_dir, PLAZA_HTML_FILENAME)
-        if os.path.isfile(src):
-            with open(src, "rb") as f_in, open(dst, "wb") as f_out:
-                f_out.write(f_in.read())
-            mass.logger.info("Plaza page synced to %s", dst)
-        else:
-            mass.logger.warning("Plaza HTML source not found: %s", src)
+        src_dir = os.path.dirname(os.path.abspath(__file__))
+        for filename in (PLAZA_HTML_FILENAME, COPY_HTML_FILENAME):
+            src = os.path.join(src_dir, filename)
+            dst = os.path.join(assets_dir, filename)
+            if os.path.isfile(src):
+                with open(src, "rb") as f_in, open(dst, "wb") as f_out:
+                    f_out.write(f_in.read())
+                mass.logger.info("Frontend page synced to %s", dst)
+            else:
+                mass.logger.warning("Frontend HTML source not found: %s", src)
     except Exception as exc:  # pragma: no cover - defensive
-        mass.logger.warning("Could not sync plaza page: %s", exc)
+        mass.logger.warning("Could not sync frontend pages: %s", exc)
 
 
 async def setup(
@@ -138,10 +144,8 @@ class PartyPermanentPlugin(PluginProvider):
         """Return Config entries to configure this provider."""
         status = _read_status(self.mass)
         code = status.get("code")
-        owner_base = self._owner_base_url()
-        guest_base = self._guest_base_url()
-        owner_url = owner_base
-        guest_url = f"{guest_base}/?join={code}" if code else "（尚无永久码，重启插件后生成）"
+        owner_url = self._owner_base_url()
+        guest_url = self._guest_url(str(code)) if code else "（尚无永久码，重启插件后生成）"
         owner_qr = _qr_data_uri(self.mass, OWNER_QR_FILENAME)
         guest_qr = _qr_data_uri(self.mass, GUEST_QR_FILENAME)
 
@@ -174,7 +178,17 @@ class PartyPermanentPlugin(PluginProvider):
                 key="owner_url_label",
                 type=ConfigEntryType.LABEL,
                 label=f"主人 NFC 地址：{owner_url}",
-                description="复制这一行写进主人贴纸 / 生成主人二维码。",
+                description="复制这一行写进主人贴纸 / 生成主人二维码，或点下方按钮一键复制。",
+            )
+        )
+        entries.append(
+            ConfigEntry(
+                key="copy_owner_url_action",
+                type=ConfigEntryType.ACTION,
+                action="copy_owner_url",
+                label="📋 复制主人链接",
+                action_label="📋 复制主人链接",
+                required=False,
             )
         )
         if owner_qr:
@@ -218,7 +232,17 @@ class PartyPermanentPlugin(PluginProvider):
                 key="guest_url_label",
                 type=ConfigEntryType.LABEL,
                 label=f"访客 NFC 地址：{guest_url}",
-                description="复制这一行写进访客贴纸 / 生成访客二维码。",
+                description="复制这一行写进访客贴纸 / 生成访客二维码，或点下方按钮一键复制。",
+            )
+        )
+        entries.append(
+            ConfigEntry(
+                key="copy_guest_url_action",
+                type=ConfigEntryType.ACTION,
+                action="copy_guest_url",
+                label="📋 复制访客链接",
+                action_label="📋 复制访客链接",
+                required=False,
             )
         )
         if guest_qr:
@@ -273,6 +297,29 @@ class PartyPermanentPlugin(PluginProvider):
             ),
         ])
         return tuple(entries)
+
+    async def handle_config_action(self, action: str) -> ConfigActionResult | None:
+        """Open the copy helper page so the browser copies the requested link."""
+        if action not in ("copy_owner_url", "copy_guest_url"):
+            return await super().handle_config_action(action)
+
+        if action == "copy_owner_url":
+            kind, label, link = "owner", "主人链接", self._owner_base_url()
+        else:
+            code = _read_status(self.mass).get("code")
+            if not code:
+                return ConfigActionResult(message="尚无永久访客码，请重启插件后再复制")
+            kind, label = "guest", "访客链接"
+            link = self._guest_url(str(code))
+
+        copy_url = (
+            f"{self._guest_base_url()}{COPY_PATH}"
+            f"?kind={kind}&url={quote(link, safe='')}"
+        )
+        return ConfigActionResult(
+            open_url=copy_url,
+            message=f"已打开{label}复制页，将自动复制到剪贴板",
+        )
 
     # --------------------------------------------------------------- hooks
     async def handle_async_init(self) -> None:
