@@ -625,17 +625,7 @@ async function clearQueue(){
 }
 
 /* ---------------- volume control (MA native style) ---------------- */
-const VOL_CACHE_KEY="party_plaza_vol";
 let volumeOpen=false, volPlayerId="", volLevel=80, volMuted=false, volSendTimer=null;
-let volTarget=null, volKeepTimer=null, volBusy=false;
-function loadVolTarget(){
-  try{const x=JSON.parse(localStorage.getItem(VOL_CACHE_KEY)||"null");
-    if(x&&typeof x.level==="number"&&x.level>=0&&x.level<=100) return x;}catch(e){}
-  return null;
-}
-function saveVolTarget(){
-  try{localStorage.setItem(VOL_CACHE_KEY,JSON.stringify({level:volTarget,muted:volMuted}));}catch(e){}
-}
 function setVolumeIcon(){
   const icon=volMuted||volLevel<=0?"volumeX":volLevel<50?"volume1":"volume2";
   setIcon("volumeBtn",icon);
@@ -645,45 +635,14 @@ function setVolumeIcon(){
   document.getElementById("volNum").textContent=pct;
   document.getElementById("volRange").value=volMuted?0:volLevel;
 }
-async function pushVolume(){
-  if(volBusy) return;
-  volBusy=true;
-  try{
-    const pid=await currentQueueId();
-    if(volMuted) await send("players/cmd/volume_mute",{player_id:pid,muted:true});
-    else await send("players/cmd/volume_set",{player_id:pid,volume_level:volLevel});
-  }catch(e){}finally{volBusy=false;}
-}
-function ensureVolKeep(){
-  clearInterval(volKeepTimer);
-  if(volTarget==null) return;
-  // 小爱音箱 DLNA 实体会在几秒后把音量同步回系统默认(80%)，定期检测并重新下发目标音量
-  volKeepTimer=setInterval(async()=>{
-    try{
-      const pid=await currentQueueId();
-      const p=await send("players/get",{player_id:pid});
-      if(!p) return;
-      const devVol=p.volume_level??p.group_volume;
-      if(devVol==null) return;
-      const dev=Math.max(0,Math.min(100,Math.round(devVol)));
-      const devMuted=!!p.volume_muted;
-      if(dev!==volTarget||devMuted!==volMuted){
-        if(dev===80&&!devMuted){ await pushVolume(); }
-        else{ volTarget=dev; volLevel=dev; volMuted=devMuted; saveVolTarget(); setVolumeIcon(); }
-      }
-    }catch(e){}
-  },4000);
-}
 function updateVolumeFromPlayer(p){
   if(!p||(volPlayerId&&p.player_id&&p.player_id!==volPlayerId)) return;
   if(p.player_id) volPlayerId=p.player_id;
+  const lv=p.volume_level??p.group_volume;
+  if(lv!=null) volLevel=Math.max(0,Math.min(100,Math.round(lv)));
+  if(p.volume_muted!=null) volMuted=!!p.volume_muted;
   if(p.name) document.getElementById("volDev").textContent=p.name;
-  if(volTarget==null){
-    const lv=p.volume_level??p.group_volume;
-    if(lv!=null) volLevel=Math.max(0,Math.min(100,Math.round(lv)));
-    if(p.volume_muted!=null) volMuted=!!p.volume_muted;
-    setVolumeIcon();
-  }
+  setVolumeIcon();
 }
 async function refreshVolume(){
   try{
@@ -692,7 +651,6 @@ async function refreshVolume(){
     volPlayerId=pid;
     const p=await send("players/get",{player_id:pid});
     if(p) updateVolumeFromPlayer(p);
-    if(volTarget!=null) ensureVolKeep();
   }catch(e){}
 }
 function positionVolumePanel(){
@@ -709,22 +667,24 @@ function toggleVolume(){
   if(volumeOpen){positionVolumePanel();refreshVolume();}
 }
 function applyVolume(level){
-  volTarget=Math.max(0,Math.min(100,Math.round(level)));
-  volLevel=volTarget;
-  volMuted=volTarget===0;
-  saveVolTarget();
+  volLevel=Math.max(0,Math.min(100,Math.round(level)));
+  volMuted=volLevel===0;
   setVolumeIcon();
   clearTimeout(volSendTimer);
-  volSendTimer=setTimeout(pushVolume,60);
-  ensureVolKeep();
+  volSendTimer=setTimeout(async()=>{
+    try{
+      const pid=await currentQueueId();
+      await send("players/cmd/volume_set",{player_id:pid,volume_level:volLevel});
+    }catch(e){toast("音量设置失败："+e.message);}
+  },80);
 }
 async function toggleMute(){
-  if(volTarget==null) volTarget=volLevel;
-  volMuted=!volMuted;
-  saveVolTarget();
-  setVolumeIcon();
-  await pushVolume();
-  ensureVolKeep();
+  try{
+    const pid=await currentQueueId();
+    await send("players/cmd/volume_mute",{player_id:pid,muted:!volMuted});
+    volMuted=!volMuted;
+    setVolumeIcon();
+  }catch(e){toast("静音失败："+e.message);}
 }
 document.getElementById("volRange").addEventListener("input",e=>applyVolume(+e.target.value));
 document.addEventListener("click",e=>{
@@ -732,8 +692,6 @@ document.addEventListener("click",e=>{
   if(!e.target.closest("#volumePanel")&&!e.target.closest("#volumeBtn"))toggleVolume();
 });
 window.addEventListener("resize",()=>{if(volumeOpen)positionVolumePanel();});
-const _vc=loadVolTarget();
-if(_vc){volTarget=_vc.level;volLevel=_vc.level;volMuted=!!_vc.muted;}
 setVolumeIcon();
 
 /* ---------------- synced lyrics ---------------- */
